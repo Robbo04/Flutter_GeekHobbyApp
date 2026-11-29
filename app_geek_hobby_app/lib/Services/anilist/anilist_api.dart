@@ -3,6 +3,7 @@ import 'package:graphql_flutter/graphql_flutter.dart';
 
 import 'package:app_geek_hobby_app/models/item/anime.dart';
 
+import 'anilist_exceptions.dart';
 import 'anilist_queries.dart';
 import 'anilist_parser.dart';
 import 'anilist_rate_limiter.dart';
@@ -18,13 +19,41 @@ class AniListAPI {
   Future<QueryResult> _executeQuery(String query, Map<String, dynamic> variables) async {
     _rateLimiter.checkRateLimit();
     _rateLimiter.trackRequest();
-    
-    return await _client.query(
+
+    final result = await _client.query(
       QueryOptions(
         document: gql(query),
         variables: variables,
       ),
     );
+
+    if (result.hasException && _isRateLimitResponse(result.exception)) {
+      _rateLimiter.recordServerRateLimit();
+      throw AniListRateLimitException(
+        message:
+            'AniList temporarily limited requests. Please try again in about a minute.',
+        requestsLastMinute: _rateLimiter.requestsLastMinute,
+        minuteLimit: AniListRateLimiter.minuteLimit,
+      );
+    }
+
+    return result;
+  }
+
+  bool _isRateLimitResponse(OperationException? exception) {
+    if (exception == null) return false;
+
+    final errors = [...exception.graphqlErrors];
+    final linkException = exception.linkException;
+    if (linkException is ServerException) {
+      errors.addAll(linkException.parsedResponse?.errors ?? const []);
+    }
+
+    return errors.any((error) {
+      final status = error.extensions?['status']?.toString();
+      return status == '429' ||
+          error.message.toLowerCase().contains('too many requests');
+    });
   }
 
   /// Search anime via API
@@ -53,6 +82,8 @@ class AniListAPI {
       if (mediaList == null) return [];
 
       return mediaList.map((data) => AniListParser.parseAnime(data)).toList();
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error searching anime: $e');
       return [];
@@ -79,6 +110,8 @@ class AniListAPI {
       if (mediaList == null) return [];
 
       return mediaList.map((data) => AniListParser.parseAnime(data)).toList();
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error fetching trending anime: $e');
       return [];
@@ -105,6 +138,8 @@ class AniListAPI {
       if (mediaList == null) return [];
 
       return mediaList.map((data) => AniListParser.parseAnime(data)).toList();
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error fetching popular anime: $e');
       return [];
@@ -131,6 +166,8 @@ class AniListAPI {
       if (mediaList == null) return [];
 
       return mediaList.map((data) => AniListParser.parseAnime(data)).toList();
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error fetching coming soon anime: $e');
       return [];
@@ -162,6 +199,8 @@ class AniListAPI {
       if (mediaList == null) return [];
 
       return mediaList.map((data) => AniListParser.parseAnime(data)).toList();
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error fetching anime by genre: $e');
       return [];
@@ -191,6 +230,8 @@ class AniListAPI {
       }
 
       return result;
+    } on AniListRateLimitException {
+      rethrow;
     } catch (e) {
       debugPrint('Error fetching anime relations: $e');
       return null;

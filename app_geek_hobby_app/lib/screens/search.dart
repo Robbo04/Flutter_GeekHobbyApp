@@ -89,7 +89,6 @@ class _SearchPageState extends State<SearchPage> {
           itemImageHeight: 130,
           itemHorizontalMargin: 8,
           itemTitleMaxLines: 2,
-          showGameProgress: true,
         );
       },
     );

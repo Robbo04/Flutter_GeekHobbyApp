@@ -9,6 +9,7 @@ class AniListRateLimiter {
   
   int _sessionRequests = 0;
   DateTime? _lastRequestTime;
+  DateTime? _serverCooldownUntil;
   final List<DateTime> _recentRequests = [];
   final Box<int> _statsBox;
 
@@ -35,6 +36,18 @@ class AniListRateLimiter {
 
   /// Check if current requests exceed rate limit, throw exception if so
   void checkRateLimit() {
+    final now = DateTime.now();
+    final cooldownUntil = _serverCooldownUntil;
+    if (cooldownUntil != null && cooldownUntil.isAfter(now)) {
+      final retrySeconds = cooldownUntil.difference(now).inSeconds + 1;
+      throw AniListRateLimitException(
+        message:
+            'AniList is temporarily rate-limiting requests. Try again in about $retrySeconds seconds.',
+        requestsLastMinute: requestsLastMinute,
+        minuteLimit: minuteLimit,
+      );
+    }
+
     final currentRequests = requestsLastMinute;
     if (currentRequests >= minuteLimit) {
       throw AniListRateLimitException(
@@ -43,6 +56,10 @@ class AniListRateLimiter {
         minuteLimit: minuteLimit,
       );
     }
+  }
+
+  void recordServerRateLimit() {
+    _serverCooldownUntil = DateTime.now().add(const Duration(minutes: 1));
   }
 
   /// Track an API request for rate limiting and statistics

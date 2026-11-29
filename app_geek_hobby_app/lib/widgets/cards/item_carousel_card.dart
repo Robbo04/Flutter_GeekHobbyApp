@@ -13,6 +13,7 @@ import 'package:app_geek_hobby_app/widgets/detail/game_display.dart';
 import 'package:app_geek_hobby_app/widgets/common/app_title_text.dart';
 import 'package:app_geek_hobby_app/widgets/common/loading_widget.dart';
 import 'package:app_geek_hobby_app/screens/item_detail.dart';
+import 'package:app_geek_hobby_app/services/collections_service.dart';
 import 'package:app_geek_hobby_app/services/rawg_service.dart';
 
 class ItemCarouselCard extends StatelessWidget {
@@ -22,7 +23,6 @@ class ItemCarouselCard extends StatelessWidget {
   final double imageHeight;
   final double horizontalMargin;
   final int titleMaxLines;
-  final bool showGameProgress;
 
   const ItemCarouselCard({
     super.key,
@@ -32,7 +32,6 @@ class ItemCarouselCard extends StatelessWidget {
     this.imageHeight = 140,
     this.horizontalMargin = 8,
     this.titleMaxLines = 3,
-    this.showGameProgress = false,
   });
 
   @override
@@ -41,159 +40,332 @@ class ItemCarouselCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final title = getName(item);
     final nameFontSize = (cardWidth * 0.13).clamp(11.0, 13.0);
-    final isGameCompleted = showGameProgress &&
-      item is Game &&
-      Hive.box<int>('games_completed_collection_id').containsKey(item.id);
 
-    return InkWell(
-      onTap: () async {
-        if (item is Game) {
-          final navigator = Navigator.of(context);
-          final messenger = ScaffoldMessenger.of(context);
+    return GestureDetector(
+      onLongPressStart: (details) =>
+          _showCollectionMenu(context, details.globalPosition),
+      child: InkWell(
+        onTap: () async {
+          if (item is Game) {
+            final navigator = Navigator.of(context);
+            final messenger = ScaffoldMessenger.of(context);
 
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => const LoadingWidget(),
-          );
-          try {
-            final detailed = await RawgService.instance.fetchGameDetails(
-              item.id,
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => const LoadingWidget(),
             );
+            try {
+              final detailed = await RawgService.instance.fetchGameDetails(
+                item.id,
+              );
 
-            if (!navigator.mounted) return;
-            navigator.pop(); // remove loader
-            navigator.push(
-              MaterialPageRoute(builder: (_) => GameDisplay(game: detailed)),
-            );
-          } catch (e) {
-            if (navigator.mounted) navigator.pop();
-            messenger.showSnackBar(
-              SnackBar(content: Text('Error loading details: $e')),
-            );
+              if (!navigator.mounted) return;
+              navigator.pop();
+              navigator.push(
+                MaterialPageRoute(builder: (_) => GameDisplay(game: detailed)),
+              );
+            } catch (e) {
+              if (navigator.mounted) navigator.pop();
+              messenger.showSnackBar(
+                SnackBar(content: Text('Error loading details: $e')),
+              );
+            }
+            return;
           }
-          return;
-        }
 
-        if (item is Anime) {
+          if (item is Anime) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => AnimeDisplay(anime: item)),
+            );
+            return;
+          }
+
+          if (item is AnimeFranchise) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => AnimeFranchiseDetailPage(franchise: item),
+              ),
+            );
+            return;
+          }
+
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => AnimeDisplay(anime: item)),
+            MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
           );
-          return;
-        }
-
-        if (item is AnimeFranchise) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => AnimeFranchiseDetailPage(franchise: item),
-            ),
-          );
-          return;
-        }
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
-        );
-      },
-      child: Container(
-        width: cardWidth,
-        margin: EdgeInsets.symmetric(horizontal: horizontalMargin),
-        child: Column(
-          children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    height: imageHeight,
-                    width: cardWidth,
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      border: Border.all(color: colorScheme.outlineVariant),
-                    ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Image
-                        Container(
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
-                            image: _getImageUrl(item) != null
-                                ? DecorationImage(
-                                    image: NetworkImage(_getImageUrl(item)!),
-                                    fit: BoxFit.cover,
+        },
+        child: Container(
+          width: cardWidth,
+          margin: EdgeInsets.symmetric(horizontal: horizontalMargin),
+          child: Column(
+            children: [
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      height: imageHeight,
+                      width: cardWidth,
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              image: _getImageUrl(item) != null
+                                  ? DecorationImage(
+                                      image: NetworkImage(_getImageUrl(item)!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : null,
+                            ),
+                            child: _getImageUrl(item) == null
+                                ? Icon(
+                                    Icons.image,
+                                    size: 60,
+                                    color: colorScheme.onSurfaceVariant,
                                   )
                                 : null,
                           ),
-                          child: _getImageUrl(item) == null
-                              ? Icon(
-                                  Icons.image,
-                                  size: 60,
-                                  color: colorScheme.onSurfaceVariant,
-                                )
-                              : null,
-                        ),
-                        if (item is Game)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: _buildPlatformFooterStrip(
-                              context,
-                              item as Game,
+                          if (item is Game)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: _buildPlatformFooterStrip(
+                                context,
+                                item as Game,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            AppTitleText(
-              title,
-              style: textTheme.bodySmall?.copyWith(
-                fontSize: nameFontSize,
-                fontWeight: FontWeight.w600,
-                height: 1.18,
-              ),
-              maxLines: titleMaxLines,
-              textAlign: TextAlign.center,
-            ),
-            if (showGameProgress && item is Game) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: SizedBox(
-                        height: 4,
-                        child: LinearProgressIndicator(
-                          value: isGameCompleted ? 1 : 0,
-                          backgroundColor: colorScheme.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            colorScheme.primary,
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    isGameCompleted ? '1/1' : '0/1',
-                    style: textTheme.labelSmall?.copyWith(fontSize: 9),
-                  ),
                 ],
               ),
+              const SizedBox(height: 8),
+              AppTitleText(
+                title,
+                style: textTheme.bodySmall?.copyWith(
+                  fontSize: nameFontSize,
+                  fontWeight: FontWeight.w600,
+                  height: 1.18,
+                ),
+                maxLines: titleMaxLines,
+                textAlign: TextAlign.center,
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _showCollectionMenu(BuildContext context, Offset globalPosition) async {
+    final menuItems = <PopupMenuEntry<String>>[];
+    Game? game;
+    Anime? anime;
+
+    if (item is Game) {
+      game = item as Game;
+      final id = game.id;
+      menuItems.addAll([
+        _collectionMenuItem(
+          'game_owned',
+          Hive.box<int>('games_owned_collection_id').containsKey(id)
+              ? 'Remove from owned'
+              : 'Add to owned',
+          Icons.inventory_2_outlined,
+        ),
+        _collectionMenuItem(
+          'game_wishlist',
+          Hive.box<int>('games_wishlist_collection_id').containsKey(id)
+              ? 'Remove from wishlist'
+              : 'Add to wishlist',
+          Icons.bookmark_outline,
+        ),
+        _collectionMenuItem(
+          'game_backlog',
+          Hive.box<int>('games_backlog_collection_id').containsKey(id)
+              ? 'Remove from backlog'
+              : 'Add to backlog',
+          Icons.queue_play_next_outlined,
+        ),
+        _collectionMenuItem(
+          'game_completed',
+          Hive.box<int>('games_completed_collection_id').containsKey(id)
+              ? 'Remove from completed'
+              : 'Add to completed',
+          Icons.check_circle_outline,
+        ),
+      ]);
+    } else if (item is Anime) {
+      anime = item as Anime;
+    } else if (item is AnimeFranchise) {
+      final franchise = item as AnimeFranchise;
+      for (final entry in franchise.entries) {
+        if (entry.id == franchise.primaryAnimeId) {
+          anime = entry;
+          break;
+        }
+      }
+      anime ??= franchise.entries.isEmpty ? null : franchise.entries.first;
+    }
+
+    if (anime != null) {
+      final id = anime.id;
+      menuItems.addAll([
+        _collectionMenuItem(
+          'anime_watched',
+          Hive.box<int>('anime_watched_collection_id').containsKey(id)
+              ? 'Remove from watched'
+              : 'Add to watched',
+          Icons.visibility_outlined,
+        ),
+        _collectionMenuItem(
+          'anime_wishlist',
+          Hive.box<int>('anime_wishlist_collection_id').containsKey(id)
+              ? 'Remove from wishlist'
+              : 'Add to wishlist',
+          Icons.bookmark_outline,
+        ),
+      ]);
+    }
+
+    if (menuItems.isEmpty) return;
+    final overlayRenderObject = Overlay.of(context).context.findRenderObject();
+    if (overlayRenderObject is! RenderBox) return;
+    final overlaySize = overlayRenderObject.size;
+    final selection = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        globalPosition.dx,
+        globalPosition.dy,
+        overlaySize.width - globalPosition.dx,
+        overlaySize.height - globalPosition.dy,
+      ),
+      items: menuItems,
+    );
+
+    if (selection == null || !context.mounted) return;
+    if (game != null) {
+      await _applyGameCollectionAction(context, game, selection);
+    } else if (anime != null) {
+      await _applyAnimeCollectionAction(context, anime, selection);
+    }
+  }
+
+  PopupMenuItem<String> _collectionMenuItem(
+    String value,
+    String label,
+    IconData icon,
+  ) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _applyGameCollectionAction(
+    BuildContext context,
+    Game game,
+    String action,
+  ) async {
+    final collections = CollectionsService.instance;
+    final isOwned = Hive.box<int>('games_owned_collection_id').containsKey(game.id);
+    final isBacklogged = Hive.box<int>('games_backlog_collection_id').containsKey(game.id);
+    final isCompleted = Hive.box<int>('games_completed_collection_id').containsKey(game.id);
+
+    try {
+      switch (action) {
+        case 'game_owned':
+          if (isOwned) {
+            await collections.removeFromOwned(game);
+            await collections.removeFromBacklog(game);
+            await collections.removeFromCompleted(game);
+          } else {
+            await collections.addToOwned(game);
+          }
+        case 'game_wishlist':
+          if (Hive.box<int>('games_wishlist_collection_id').containsKey(game.id)) {
+            await collections.removeFromWishlist(game);
+          } else {
+            await collections.addToWishlist(game);
+          }
+        case 'game_backlog':
+          if (isBacklogged) {
+            await collections.removeFromBacklog(game);
+          } else {
+            await collections.addToBacklog(game);
+            if (isCompleted) await collections.removeFromCompleted(game);
+          }
+        case 'game_completed':
+          if (isCompleted) {
+            await collections.removeFromCompleted(game);
+            if (isOwned) await collections.addToBacklog(game);
+          } else {
+            await collections.addToCompleted(game);
+            await collections.removeFromBacklog(game);
+          }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Failed to update game collection: $error\n$stackTrace');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update collection: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _applyAnimeCollectionAction(
+    BuildContext context,
+    Anime anime,
+    String action,
+  ) async {
+    final collections = CollectionsService.instance;
+    try {
+      switch (action) {
+        case 'anime_watched':
+          if (Hive.box<int>('anime_watched_collection_id').containsKey(anime.id)) {
+            await collections.removeAnimeFromWatched(anime);
+          } else {
+            await collections.addAnimeToWatched(anime);
+          }
+        case 'anime_wishlist':
+          if (Hive.box<int>('anime_wishlist_collection_id').containsKey(anime.id)) {
+            await collections.removeAnimeFromWishlist(anime);
+          } else {
+            await collections.addAnimeToWishlist(anime);
+          }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Failed to update anime collection: $error\n$stackTrace');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update collection: $error')),
+        );
+      }
+    }
   }
 
   String? _getImageUrl(dynamic value) {

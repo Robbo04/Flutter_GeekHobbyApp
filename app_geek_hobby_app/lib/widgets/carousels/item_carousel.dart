@@ -13,7 +13,6 @@ class ItemCarousel extends StatelessWidget {
   final double itemImageHeight;
   final double itemHorizontalMargin;
   final int itemTitleMaxLines;
-  final bool showGameProgress;
 
   const ItemCarousel({
     super.key,
@@ -26,7 +25,6 @@ class ItemCarousel extends StatelessWidget {
     this.itemImageHeight = 150,
     this.itemHorizontalMargin = 8,
     this.itemTitleMaxLines = 3,
-    this.showGameProgress = false,
   });
 
   @override
@@ -63,7 +61,6 @@ class ItemCarousel extends StatelessWidget {
                 imageHeight: itemImageHeight,
                 horizontalMargin: itemHorizontalMargin,
                 titleMaxLines: itemTitleMaxLines,
-                showGameProgress: showGameProgress,
               );
             },
           ),
