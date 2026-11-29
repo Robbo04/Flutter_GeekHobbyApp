@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
@@ -373,6 +375,174 @@ class _SuggestionsPageState extends State<SuggestionsPage> {
 
   void _onSwipedLeft() => _onSkipPressed();
 
+  Widget _buildLandscapeSuggestionLayout(BoxConstraints constraints) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final semantic = context.semanticColors;
+    final textTheme = Theme.of(context).textTheme;
+    final isGame = _contentType == ContentType.games;
+    final item = isGame ? _gameItems.first : _animeItems.first;
+    final cardWidth = math.min(
+      constraints.maxWidth * 0.4,
+      constraints.maxHeight * 0.55,
+    );
+    final cardHeight = math.min(cardWidth * 1.5, constraints.maxHeight * 0.9);
+    final titleFont = (constraints.maxWidth * 0.025).clamp(14.0, 22.0);
+    final subtitleFont = (constraints.maxWidth * 0.016).clamp(11.0, 14.0);
+    final actionIconSize = (cardWidth * 0.11).clamp(18.0, 28.0);
+
+    return SizedBox.expand(
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      color: _cardOffset.dx < 0
+                          ? semantic.warning.withOpacity(
+                              (_cardOffset.dx.abs() / 200).clamp(0.0, 1.0),
+                            )
+                          : _cardOffset.dx > 0
+                          ? semantic.success.withOpacity(
+                              (_cardOffset.dx.abs() / 200).clamp(0.0, 1.0),
+                            )
+                          : const Color(0x00000000),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: SwipeCard(
+                    key: ValueKey(
+                      isGame
+                          ? _gameItems.first.id
+                          : _animeItems.first.franchiseId,
+                    ),
+                    width: cardWidth,
+                    height: cardHeight,
+                    onDrag: (offset) => setState(() => _cardOffset = offset),
+                    onSwipeRight: _onSwipedRight,
+                    onSwipeLeft: _onSwipedLeft,
+                    child: _buildCard(item, cardWidth, cardHeight),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 4,
+            child: SingleChildScrollView(
+              padding: AppSpacing.paddingAll8,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppTitleText(
+                    isGame
+                        ? _gameItems.first.name
+                        : _animeItems.first.title,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: titleFont,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                  ),
+                  AppSpacing.verticalXs,
+                  if (isGame)
+                    Text(
+                      'Platforms: ${_gameItems.first.platforms.map((platform) => platform.toString().split('.').last).join(', ')}',
+                      style: textTheme.bodySmall?.copyWith(
+                        fontSize: subtitleFont,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  else
+                    Text(
+                      '${_animeItems.first.entries.length} entries • ${_animeItems.first.totalEpisodes} total episodes',
+                      style: textTheme.bodySmall?.copyWith(
+                        fontSize: subtitleFont,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  AppSpacing.verticalSm,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: actionIconSize * 0.9,
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.close,
+                            color: semantic.warning,
+                            size: actionIconSize,
+                          ),
+                          onPressed: _onSkipPressed,
+                          tooltip: 'Skip',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (isGame) ...[
+                        CircleAvatar(
+                          radius: actionIconSize,
+                          backgroundColor: colorScheme.surfaceContainerHighest,
+                          child: IconButton(
+                            icon: Icon(
+                              Icons.inventory_2,
+                              color: semantic.success,
+                              size: actionIconSize,
+                            ),
+                            onPressed: _markAsOwnedAndRemove,
+                            tooltip: 'I already own this',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      CircleAvatar(
+                        radius: actionIconSize * 0.9,
+                        backgroundColor: colorScheme.surfaceContainerHighest,
+                        child: IconButton(
+                          icon: Icon(
+                            Icons.favorite,
+                            color: semantic.info,
+                            size: actionIconSize,
+                          ),
+                          onPressed: _addToWishlistAndRemove,
+                          tooltip: 'Like',
+                        ),
+                      ),
+                    ],
+                  ),
+                  AppSpacing.verticalXs,
+                  Text(
+                    'Swipe left to skip, swipe right to keep.',
+                    style: textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_isLoading) ...[
+                    AppSpacing.verticalXs,
+                    const LoadingWidget.inline(),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -468,18 +638,29 @@ class _SuggestionsPageState extends State<SuggestionsPage> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
+                      if (constraints.maxWidth > constraints.maxHeight) {
+                        return _buildLandscapeSuggestionLayout(constraints);
+                      }
+
                       // Reserve minimum space for bottom content (~180px)
                       final minBottomSpace = 180.0;
-                      final availableForTop =
-                          constraints.maxHeight - minBottomSpace;
+                      final availableForTop = math.max(
+                        0.0,
+                        constraints.maxHeight - minBottomSpace,
+                      );
 
-                      // Top area takes 50-55% of height, but respect minimum bottom space
-                      final topAreaHeight = (constraints.maxHeight * 0.52)
-                          .clamp(constraints.maxHeight * 0.45, availableForTop);
+                      // Keep the portrait card within the space left by the details panel.
+                      final topAreaHeight = math.min(
+                        constraints.maxHeight * 0.52,
+                        availableForTop,
+                      );
 
                       // Compute a responsive width based on available width
                       final rawWidth = constraints.maxWidth * 0.55;
-                      final boxWidth = rawWidth.clamp(180.0, 380.0);
+                      final boxWidth = rawWidth.clamp(
+                        math.min(180.0, constraints.maxWidth),
+                        math.min(380.0, constraints.maxWidth),
+                      ).toDouble();
 
                       // Preferred aspect ratio for card: height = width * 1.5 (slightly shorter)
                       final preferredHeight = boxWidth * 1.5;
