@@ -301,7 +301,6 @@ class _ExplorePageState extends State<ExplorePage>
             onRetry: _refreshAllCarousels,
           ),
           AppSpacing.verticalSm,
-          AppSpacing.verticalMd,
           ..._visibleGameCategories().map((category) {
             return Column(
               children: [
@@ -327,14 +326,15 @@ class _ExplorePageState extends State<ExplorePage>
                       items: games,
                       getName: (item) => (item as Game).name,
                       titlePadding: AppSpacing.paddingH8,
-                      carouselHeight: 225,
-                      itemWidth: 112,
-                      itemImageHeight: 170,
+                      carouselHeight: 170,
+                      itemWidth: 96,
+                      itemImageHeight: 125,
                       itemHorizontalMargin: 4,
+                      itemTitleMaxLines: 2,
                     );
                   },
                 ),
-                AppSpacing.verticalMd,
+                AppSpacing.verticalSm,
               ],
             );
           }),
@@ -359,7 +359,6 @@ class _ExplorePageState extends State<ExplorePage>
             onRetry: _refreshAllCarousels,
           ),
           AppSpacing.verticalSm,
-          AppSpacing.verticalMd,
           ..._visibleAnimeCategories().map((category) {
             return Column(
               children: [
@@ -385,14 +384,15 @@ class _ExplorePageState extends State<ExplorePage>
                       items: franchises,
                       getName: (item) => (item as AnimeFranchise).title,
                       titlePadding: AppSpacing.paddingH8,
-                      carouselHeight: 225,
-                      itemWidth: 112,
-                      itemImageHeight: 170,
+                      carouselHeight: 170,
+                      itemWidth: 96,
+                      itemImageHeight: 125,
                       itemHorizontalMargin: 4,
+                      itemTitleMaxLines: 2,
                     );
                   },
                 ),
-                AppSpacing.verticalMd,
+                AppSpacing.verticalSm,
               ],
             );
           }),
@@ -405,11 +405,12 @@ class _ExplorePageState extends State<ExplorePage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 48,
         title: const Text('Explore'),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
-            iconSize: 38.0,
+            iconSize: 28,
             tooltip: 'Search',
             onPressed: () {
               Navigator.push(

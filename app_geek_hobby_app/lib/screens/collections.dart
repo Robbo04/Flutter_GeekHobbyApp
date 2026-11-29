@@ -17,6 +17,7 @@ class CollectionsPage extends StatelessWidget {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
+          toolbarHeight: 48,
           title: const Text('My Collections'),
           bottom: const TabBar(
             tabs: [
